@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Órbita</title>
+<style>
+  :root{
+    --fundo:#0b0d1a; --painel:#141830; --painel2:#1b2040; --borda:#2a3160;
+    --texto:#e8eaf6; --suave:#9aa3c7; --destaque:#7c9cff; --destaque2:#b48cff;
+    --ok:#5fd3a5; --alerta:#ffb86b; --erro:#ff6b8a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:var(--texto);
+    background:radial-gradient(ellipse at 20% 0%,#1d2252 0%,transparent 55%),
+               radial-gradient(ellipse at 90% 100%,#2a1a4d 0%,transparent 50%),var(--fundo);
+    background-attachment:fixed;
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{
+    background:var(--painel2);border:1px solid var(--borda);border-radius:8px;
+    padding:8px 14px;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  button:hover{border-color:var(--destaque)}
+  button:disabled{opacity:.45;cursor:default}
+  button.primario{background:linear-gradient(135deg,var(--destaque),var(--destaque2));border:none;color:#0b0d1a;font-weight:600}
+  button.ativo{border-color:var(--destaque);background:#25306a}
+  button.perigo:hover{border-color:var(--erro);color:var(--erro)}
+  input,select,textarea{background:var(--fundo);border:1px solid var(--borda);border-radius:8px;padding:8px 12px}
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--destaque)}
+  .escondido{display:none!important}
+
+  /* ---------- Login ---------- */
+  #login{display:flex;align-items:center;justify-content:center;height:100%;padding:20px}
+  .cartao-login{background:var(--painel);border:1px solid var(--borda);border-radius:16px;padding:36px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 60px #0008}
+  .logo{font-size:30px;font-weight:700;letter-spacing:.5px;margin:8px 0 4px}
+  .logo span{background:linear-gradient(135deg,var(--destaque),var(--destaque2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .planeta{width:64px;height:64px;margin:0 auto;position:relative}
+  .planeta::before{content:"";position:absolute;inset:14px;border-radius:50%;background:linear-gradient(135deg,var(--destaque),var(--destaque2))}
+  .planeta::after{content:"";position:absolute;inset:4px 0;border:2px solid var(--suave);border-radius:50%;transform:rotate(-25deg) scaleY(.35)}
+  .cartao-login p{color:var(--suave);margin:0 0 22px;font-size:14px}
+  .cartao-login input{width:100%;margin-bottom:12px;text-align:center}
+  .cartao-login button{width:100%}
+  .msg-erro{color:var(--erro);font-size:14px;min-height:20px;margin-top:10px}
+
+  /* ---------- Estrutura ---------- */
+  #app{display:flex;flex-direction:column;height:100%}
+  header{display:flex;align-items:center;gap:16px;padding:10px 20px;border-bottom:1px solid var(--borda);background:#0b0d1acc;backdrop-filter:blur(8px);flex-wrap:wrap;flex-shrink:0}
+  header .logo{font-size:20px;margin:0}
+  nav{display:flex;gap:6px;flex:1}
+  main{flex:1;overflow:auto}
+  .conteudo{padding:20px;max-width:1400px;margin:0 auto}
+  .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+  .bloco{background:var(--painel);border:1px solid var(--borda);border-radius:12px;padding:16px}
+  .bloco h3{margin:0 0 8px;font-size:13px;color:var(--suave);font-weight:500;text-transform:uppercase;letter-spacing:.6px}
+  .valor{font-size:26px;font-weight:600}
+  .sub{color:var(--suave);font-size:13px;margin-top:4px}
+  .barra{height:8px;background:var(--fundo);border-radius:4px;overflow:hidden;margin-top:10px}
+  .barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--destaque),var(--destaque2));border-radius:4px;transition:width .5s}
+  .barra i.alto{background:linear-gradient(90deg,var(--alerta),var(--erro))}
+  .links code{display:block;background:var(--fundo);padding:6px 10px;border-radius:6px;margin-top:6px;font-size:13px}
+  .selo{padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid var(--borda);background:var(--fundo);white-space:nowrap}
+  .selo.bom{color:var(--ok);border-color:#5fd3a555}
+  .selo.meio{color:var(--alerta);border-color:#ffb86b55}
+  .atalho-sessao{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:linear-gradient(135deg,#1e2658,#2a1d55);border:1px solid var(--borda);border-radius:14px;padding:20px;margin-bottom:14px}
+  .atalho-sessao .txt{flex:1;min-width:220px}
+  .atalho-sessao .txt b{font-size:18px}
+
+  /* ---------- Arquivos ---------- */
+  .barra-arquivos{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+  .caminho{flex:1;min-width:160px;background:var(--painel);border:1px solid var(--borda);border-radius:8px;padding:8px 12px;font-family:Consolas,monospace;font-size:13px;overflow-x:auto;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;background:var(--painel);border:1px solid var(--borda);border-radius:12px;overflow:hidden}
+  th,td{padding:9px 14px;text-align:left;font-size:14px;border-bottom:1px solid var(--borda)}
+  th{color:var(--suave);font-weight:500;font-size:12px;text-transform:uppercase;background:var(--painel2)}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:var(--painel2)}
+  td.nome{cursor:pointer;word-break:break-all}
+  td.num{color:var(--suave);white-space:nowrap}
+  .zona-soltar{outline:2px dashed var(--destaque);outline-offset:-2px;background:#1d2552!important}
+  #progresso{font-size:13px;color:var(--suave);min-height:18px;margin-bottom:6px}
+  .dica{color:var(--suave);font-size:13px;margin-top:10px}
+
+  /* ---------- Sessão remota ---------- */
+  #aba-sessao{position:relative;height:100%;display:flex;flex-direction:column;background:#05060d;overflow:hidden}
+  .ferramentas{
+    position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:4;
+    display:flex;align-items:center;gap:4px;padding:6px;border-radius:14px;
+    background:#141830e6;border:1px solid var(--borda);backdrop-filter:blur(10px);
+    box-shadow:0 10px 30px #0009;width:max-content;max-width:calc(100% - 20px);flex-wrap:wrap;justify-content:center;transition:.25s;
+  }
+  .ferramentas.recolhida{transform:translate(-50%,calc(-100% - 12px))}
+  .ferramentas button{padding:6px 10px;font-size:13px;background:transparent;border-color:transparent;border-radius:8px}
+  .ferramentas button:hover{background:var(--painel2);border-color:var(--borda)}
+  .ferramentas button.ligado{background:#25306a;border-color:var(--destaque)}
+  .ferramentas select{padding:5px 8px;font-size:13px;border-radius:8px}
+  .sep{width:1px;height:22px;background:var(--borda);margin:0 4px}
+  .estado{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--suave);padding:0 8px;font-variant-numeric:tabular-nums;min-width:140px}
+  .ferramentas button{font-size:15px}
+  .ponto{width:9px;height:9px;border-radius:50%;background:var(--suave);flex-shrink:0}
+  .ponto.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  .ponto.err{background:var(--erro)}
+  .puxador{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:3;padding:2px 16px;border-radius:0 0 10px 10px;font-size:12px;background:#141830e6;border:1px solid var(--borda);border-top:none}
+  .palco{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;outline:none;position:relative}
+  .palco.real{align-items:flex-start;justify-content:flex-start}
+  #tela{display:block;image-rendering:auto;touch-action:none;background:#000;box-shadow:0 0 40px #0008}
+  #tela.controle{cursor:default}
+  #cursor-remoto{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #7c9cffaa;pointer-events:none;z-index:2;transition:left .08s,top .08s}
+  #aviso-sessao{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--suave);text-align:center;padding:30px;z-index:1;pointer-events:none}
+  .girando{width:34px;height:34px;border-radius:50%;border:3px solid var(--borda);border-top-color:var(--destaque);animation:gira 1s linear infinite}
+  @keyframes gira{to{transform:rotate(360deg)}}
+
+  .menu{position:absolute;top:62px;z-index:6;background:var(--painel);border:1px solid var(--borda);border-radius:12px;padding:10px;box-shadow:0 14px 40px #000a;min-width:240px}
+  .menu h4{margin:4px 6px 8px;font-size:12px;color:var(--suave);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+  .menu .lista{display:flex;flex-direction:column;gap:2px}
+  .menu .lista button{text-align:left;background:transparent;border-color:transparent;display:flex;justify-content:space-between;gap:20px}
+  .menu .lista button:hover{background:var(--painel2)}
+  .menu .lista small{color:var(--suave)}
+  .menu textarea{width:100%;min-height:110px;resize:vertical;margin-bottom:8px}
+  .menu .linha{display:flex;gap:6px;flex-wrap:wrap}
+  .menu .linha button{flex:1;font-size:13px;padding:7px 10px}
+
+  .gaveta{position:absolute;top:0;right:0;bottom:0;width:min(560px,100%);z-index:5;background:var(--fundo);border-left:1px solid var(--borda);box-shadow:-20px 0 40px #0009;display:flex;flex-direction:column}
+  .gaveta .topo{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--borda)}
+  .gaveta .corpo{flex:1;overflow:auto;padding:14px}
+
+  #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--painel2);border:1px solid var(--borda);padding:10px 18px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:20;max-width:90%}
+  #toast.mostrar{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="login" class="escondido">
+  <form class="cartao-login" id="form-login">
+    <div class="planeta"></div>
+    <div class="logo"><span>Órbita</span></div>
+    <p>Acesso remoto ao seu notebook</p>
+    <input type="password" id="senha" placeholder="Senha" autocomplete="current-password" autofocus>
+    <button class="primario" type="submit">Entrar</button>
+    <div class="msg-erro" id="erro-login"></div>
+  </form>
+</section>
+
+<!-- APP -->
+<section id="app" class="escondido">
+  <header id="cabecalho">
+    <div class="logo"><span>Órbita</span></div>
+    <nav>
+      <button data-aba="painel" class="ativo">Painel</button>
+      <button data-aba="sessao">🖥 Sessão remota</button>
+      <button data-aba="arquivos">Arquivos</button>
+    </nav>
+    <button id="bt-sair">Sair</button>
+  </header>
+
+  <main>
+    <!-- PAINEL -->
+    <div id="aba-painel" class="conteudo">
+      <div class="atalho-sessao">
+        <div class="planeta" style="margin:0"></div>
+        <div class="txt"><b id="nome-maquina">Seu notebook</b><div class="sub" id="resumo-maquina">Conectando…</div></div>
+        <button class="primario" id="bt-abrir-sessao">🖥 Abrir sessão remota</button>
+      </div>
+      <div class="bloco" style="margin-bottom:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <span id="selo-admin" class="selo">—</span>
+        <span id="selo-area" class="selo">—</span>
+        <span class="sub" id="texto-permissao" style="flex:1;min-width:240px;margin:0"></span>
+      </div>
+      <div class="grade">
+        <div class="bloco"><h3>Computador</h3><div class="valor" id="st-nome">—</div><div class="sub" id="st-sistema"></div></div>
+        <div class="bloco"><h3>Ligado há</h3><div class="valor" id="st-ligado">—</div><div class="sub">sem reiniciar</div></div>
+        <div class="bloco"><h3>Bateria</h3><div class="valor" id="st-bat">—</div><div class="sub" id="st-bat-sub"></div><div class="barra"><i id="br-bat"></i></div></div>
+        <div class="bloco"><h3>Processador</h3><div class="valor" id="st-cpu">—</div><div class="barra"><i id="br-cpu"></i></div></div>
+        <div class="bloco"><h3>Memória RAM</h3><div class="valor" id="st-ram">—</div><div class="sub" id="st-ram-sub"></div><div class="barra"><i id="br-ram"></i></div></div>
+      </div>
+      <h3 style="color:var(--suave);font-weight:500;margin:24px 0 10px">Discos</h3>
+      <div class="grade" id="st-discos"></div>
+      <div class="bloco links" style="margin-top:24px">
+        <h3>Endereços deste notebook</h3>
+        <div id="st-ips"></div>
+        <div class="sub" style="margin-top:10px">Endereços que começam com <b>100.</b> são do Tailscale e funcionam de qualquer lugar. Os de “Mesma rede Wi-Fi” funcionam só dentro da mesma rede.</div>
+      </div>
+    </div>
+
+    <!-- SESSÃO REMOTA -->
+    <div id="aba-sessao" class="escondido">
+      <button class="puxador escondido" id="bt-mostrar-ferramentas" title="Mostrar barra">▾ barra</button>
+      <div class="ferramentas" id="ferramentas">
+        <div class="estado"><span class="ponto" id="ponto"></span><span id="txt-estado">Desconectado</span></div>
+        <div class="sep"></div>
+        <select id="sel-monitor" title="Qual tela ver"></select>
+        <select id="sel-qualidade" title="Qualidade da imagem">
+          <option value="960">Leve</option>
+          <option value="1280" selected>Média</option>
+          <option value="1920">Alta</option>
+          <option value="3840">Máxima</option>
+        </select>
+        <select id="sel-fluidez" title="Quantas atualizações por segundo">
+          <option value="1000">Econômica</option>
+          <option value="250" selected>Equilibrada</option>
+          <option value="60">Fluida</option>
+        </select>
+        <button id="bt-ajuste" title="Ajustar à janela / tamanho real">⤢ Ajustar</button>
+        <div class="sep"></div>
+        <button id="bt-controle" class="ligado" title="Liga/desliga o controle do mouse e do teclado">🖱 Controle</button>
+        <button data-menu="teclas" title="Atalhos de teclado">⌨</button>
+        <button data-menu="clip" title="Copiar e colar entre os computadores">📋</button>
+        <button id="bt-gaveta" title="Transferir arquivos">📁</button>
+        <button id="bt-captura" title="Salvar uma imagem da tela">📷</button>
+        <div class="sep"></div>
+        <button data-menu="energia" title="Bloquear, reiniciar, desligar">⏻</button>
+        <button id="bt-cheia" title="Tela cheia">⛶</button>
+        <button id="bt-recolher" title="Esconder barra">▴</button>
+        <button id="bt-encerrar" class="perigo" title="Encerrar sessão">✕</button>
+      </div>
+
+      <!-- Menus -->
+      <div class="menu escondido" id="menu-teclas">
+        <h4>Enviar atalho</h4>
+        <div class="lista">
+          <button data-tecla="Escape" data-mods="ctrl,shift">Gerenciador de Tarefas <small>Ctrl+Shift+Esc</small></button>
+          <button data-tecla="Tab" data-mods="alt">Trocar de janela <small>Alt+Tab</small></button>
+          <button data-tecla="F4" data-mods="alt">Fechar janela <small>Alt+F4</small></button>
+          <button data-tecla="Win">Menu Iniciar <small>Win</small></button>
+          <button data-tecla="d" data-mods="win">Mostrar área de trabalho <small>Win+D</small></button>
+          <button data-tecla="e" data-mods="win">Explorador de arquivos <small>Win+E</small></button>
+          <button data-tecla="r" data-mods="win">Executar <small>Win+R</small></button>
+          <button data-tecla="s" data-mods="win,shift">Recortar tela <small>Win+Shift+S</small></button>
+          <button data-tecla="a" data-mods="ctrl">Selecionar tudo <small>Ctrl+A</small></button>
+          <button data-tecla="z" data-mods="ctrl">Desfazer <small>Ctrl+Z</small></button>
+          <button data-tecla="PrintScreen">Print Screen <small>PrtSc</small></button>
+        </div>
+        <div class="dica" style="margin:8px 6px 2px;max-width:280px">Ctrl+Alt+Del não pode ser enviado (o Windows reserva essa combinação). Use o Gerenciador de Tarefas.</div>
+      </div>
+
+      <div class="menu escondido" id="menu-clip" style="width:340px">
+        <h4>Área de transferência</h4>
+        <textarea id="txt-clip" placeholder="Cole aqui um texto para mandar ao notebook, ou traga o que está copiado lá."></textarea>
+        <div class="linha">
+          <button id="bt-clip-trazer">⬇ Trazer do notebook</button>
+          <button id="bt-clip-mandar">⬆ Mandar ao notebook</button>
+        </div>
+        <div class="linha" style="margin-top:6px">
+          <button id="bt-clip-colar" class="primario">Mandar e colar lá</button>
+          <button id="bt-clip-copiar">Copiar aqui</button>
+        </div>
+      </div>
+
+      <div class="menu escondido" id="menu-energia">
+        <h4>Energia</h4>
+        <div class="lista">
+          <button data-energia="bloquear">🔒 Bloquear <small>tela de senha</small></button>
+          <button data-energia="suspender">🌙 Suspender <small>perde a conexão</small></button>
+          <button data-energia="reiniciar">🔄 Reiniciar <small>em 10 s</small></button>
+          <button data-energia="desligar">⏻ Desligar <small>em 10 s</small></button>
+          <button data-energia="cancelar">✋ Cancelar reinício/desligamento</button>
+        </div>
+      </div>
+
+      <div class="palco" id="palco" tabindex="0">
+        <canvas id="tela" width="16" height="9"></canvas>
+        <div id="cursor-remoto" class="escondido"></div>
+        <div id="aviso-sessao"><div class="girando"></div><div id="txt-aviso">Conectando à tela do notebook…</div></div>
+      </div>
+
+      <aside class="gaveta escondido" id="gaveta">
+        <div class="topo"><b>📁 Transferir arquivos</b><button id="bt-fechar-gaveta">✕</button></div>
+        <div class="corpo" id="corpo-gaveta"></div>
+      </aside>
+    </div>
+
+    <!-- ARQUIVOS -->
+    <div id="aba-arquivos" class="conteudo escondido">
+      <div id="gerenciador">
+        <div class="barra-arquivos">
+          <button id="bt-voltar" title="Pasta de cima">⬆</button>
+          <button id="bt-inicio" title="Lista de unidades">🖴</button>
+          <div class="caminho" id="caminho-atual">Unidades</div>
+          <button id="bt-nova-pasta" title="Nova pasta">📁＋</button>
+          <button id="bt-enviar" class="primario">⬆ Enviar</button>
+          <input type="file" id="input-arquivos" multiple class="escondido">
+        </div>
+        <div id="progresso"></div>
+        <table id="tabela-arquivos">
+          <thead><tr><th>Nome</th><th style="width:100px">Tamanho</th><th class="col-data" style="width:150px">Modificado</th><th style="width:60px"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="dica">Clique numa pasta para abrir e num arquivo para baixar. Para enviar, arraste arquivos do seu PC e solte em cima da lista.</div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const H = {"X-Orbita":"1"};
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("mostrar"); clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("mostrar"),3000); }
+
+async function api(rota, dados){
+  const op = dados===undefined ? {} : {method:"POST",headers:{...H,"Content-Type":"application/json"},body:JSON.stringify(dados)};
+  const r = await fetch(rota, op);
+  if(r.status===401 && rota!=="/api/login"){ mostrarLogin(); throw new Error("Sessão expirada, entre de novo"); }
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.erro || ("Erro "+r.status));
+  return j;
+}
+
+function tamanho(b){ if(b==null) return ""; const u=["B","KB","MB","GB","TB"]; let i=0; while(b>=1024&&i<u.length-1){b/=1024;i++} return (i?b.toFixed(1):b)+" "+u[i]; }
+function duracao(s){ if(s==null) return "—"; const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60); return d?`${d}d ${h}h`:h?`${h}h ${m}min`:`${m}min`; }
+function dataBR(t){ return t? new Date(t*1000).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}):""; }
+function barra(el,p){ el.style.width=(p||0)+"%"; el.classList.toggle("alto",p>85); }
+
+/* =================== Login =================== */
+function mostrarLogin(){ encerrarSessao(); $("#app").classList.add("escondido"); $("#login").classList.remove("escondido"); setTimeout(()=>$("#senha").focus(),50); }
+function mostrarApp(){ $("#login").classList.add("escondido"); $("#app").classList.remove("escondido"); atualizarStatus(); }
+$("#form-login").onsubmit = async e => {
+  e.preventDefault(); $("#erro-login").textContent="";
+  try{ await api("/api/login",{senha:$("#senha").value}); $("#senha").value=""; mostrarApp(); }
+  catch(err){ $("#erro-login").textContent=err.message; }
+};
+$("#bt-sair").onclick = async ()=>{ await api("/api/sair",{}).catch(()=>{}); mostrarLogin(); };
+
+/* =================== Abas =================== */
+let abaAtual="painel";
+function irPara(aba){
+  abaAtual=aba;
+  $$("nav button").forEach(x=>x.classList.toggle("ativo",x.dataset.aba===aba));
+  ["painel","sessao","arquivos"].forEach(a=>$("#aba-"+a).classList.toggle("escondido",a!==aba));
+  if(aba==="arquivos"){ fecharGaveta(); if(!carregouArquivos) abrirPasta(""); }
+  if(aba==="sessao") iniciarSessao(); else encerrarSessao();
+}
+$$("nav button").forEach(b=> b.onclick=()=>irPara(b.dataset.aba));
+$("#bt-abrir-sessao").onclick=()=>irPara("sessao");
+
+/* =================== Painel =================== */
+async function atualizarStatus(){
+  if($("#app").classList.contains("escondido") || abaAtual!=="painel") return;
+  try{
+    const s = await api("/api/status");
+    $("#nome-maquina").textContent = s.computador;
+    $("#resumo-maquina").textContent = (s.bateria? `🔋 ${s.bateria.porcentagem}%${s.bateria.na_tomada?" ⚡":""} · `:"") + `ligado há ${duracao(s.ligado_ha)} · ${s.usuario}`;
+    $("#bt-abrir-sessao").disabled = !s.tela_disponivel;
+    $("#st-nome").textContent = s.computador; $("#st-sistema").textContent = `${s.sistema} · usuário ${s.usuario}`;
+    $("#st-ligado").textContent = duracao(s.ligado_ha);
+    const sa=$("#selo-admin"), sr=$("#selo-area");
+    sa.textContent = s.admin ? "🛡 Administrador" : "👤 Modo normal"; sa.className = "selo " + (s.admin?"bom":"meio");
+    if(s.area_segura===null){ sr.classList.add("escondido"); }
+    else { sr.textContent = s.area_segura ? "🔐 Área segura ligada" : "🔓 Área segura desligada"; sr.className = "selo " + (s.area_segura?"meio":"bom"); }
+    let t;
+    if(s.admin && s.area_segura===false) t = "Tudo pronto: as janelas de permissão do Windows devem aparecer na sessão e aceitar o clique em “Sim”.";
+    else if(s.admin) t = "Janelas de administrador aceitam cliques, e programas abertos daqui já nascem com permissão. Janelas de permissão do Windows ainda ficam pretas (a área segura está ligada).";
+    else t = "Janelas de administrador e de permissão do Windows não respondem. Para isso, abra o Órbita com INICIAR-COMO-ADMIN.bat.";
+    $("#texto-permissao").textContent = t;
+    if(s.bateria){ $("#st-bat").textContent=s.bateria.porcentagem+"%"; $("#st-bat-sub").textContent=s.bateria.na_tomada?"⚡ Na tomada":"🔋 Usando bateria"; barra($("#br-bat"),s.bateria.porcentagem); $("#br-bat").classList.remove("alto"); }
+    else { $("#st-bat").textContent="—"; $("#st-bat-sub").textContent="Sem bateria detectada"; barra($("#br-bat"),0); }
+    if(s.cpu!=null){ $("#st-cpu").textContent=s.cpu+"%"; barra($("#br-cpu"),s.cpu); }
+    if(s.memoria){ const p=Math.round(s.memoria.usado/s.memoria.total*100); $("#st-ram").textContent=p+"%"; $("#st-ram-sub").textContent=`${tamanho(s.memoria.usado)} de ${tamanho(s.memoria.total)}`; barra($("#br-ram"),p); }
+    $("#st-discos").innerHTML = s.discos.map(d=>{ const p=Math.round(d.usado/d.total*100); return `<div class="bloco"><h3>${d.nome}</h3><div class="valor">${p}%</div><div class="sub">${tamanho(d.total-d.usado)} livres de ${tamanho(d.total)}</div><div class="barra"><i style="width:${p}%" class="${p>85?"alto":""}"></i></div></div>`; }).join("");
+    const porta = location.port || "80";
+    $("#st-ips").innerHTML = s.ips.map(i=>`<code>${i.tipo}: http://${i.ip}:${porta}</code>`).join("") || "<div class='sub'>Nenhum endereço de rede encontrado.</div>";
+  }catch(e){}
+}
+setInterval(atualizarStatus, 5000);
+
+/* =================== Arquivos =================== */
+let pastaAtual = "", pastaPai = null, carregouArquivos = false;
+async function abrirPasta(c){
+  try{
+    const r = await api("/api/arquivos?caminho="+encodeURIComponent(c));
+    carregouArquivos = true; pastaAtual=r.caminho; pastaPai=r.pai;
+    $("#caminho-atual").textContent = r.caminho || "Unidades";
+    $("#bt-voltar").disabled = r.pai===null;
+    $("#bt-enviar").disabled = !r.caminho; $("#bt-nova-pasta").disabled = !r.caminho;
+    const tb = $("#tabela-arquivos tbody"); tb.innerHTML="";
+    if(!r.itens.length){ tb.innerHTML=`<tr><td colspan="4" class="num">Pasta vazia</td></tr>`; return; }
+    for(const it of r.itens){
+      const tr=document.createElement("tr");
+      const tdN=document.createElement("td"); tdN.className="nome"; tdN.textContent=(it.pasta?"📁 ":"📄 ")+it.nome;
+      tdN.onclick = ()=> it.pasta ? abrirPasta(it.caminho) : baixar(it.caminho);
+      const tdT=document.createElement("td"); tdT.className="num"; tdT.textContent=tamanho(it.tamanho);
+      const tdD=document.createElement("td"); tdD.className="num col-data"; tdD.textContent=dataBR(it.modificado);
+      const tdA=document.createElement("td");
+      if(!it.pasta){ const b=document.createElement("button"); b.textContent="⬇"; b.title="Baixar"; b.onclick=()=>baixar(it.caminho); tdA.appendChild(b); }
+      tr.append(tdN,tdT,tdD,tdA); tb.appendChild(tr);
+    }
+  }catch(e){ toast(e.message); }
+}
+function baixar(c){ const a=document.createElement("a"); a.href="/api/baixar?caminho="+encodeURIComponent(c); a.click(); }
+$("#bt-voltar").onclick = ()=> pastaPai!==null && abrirPasta(pastaPai);
+$("#bt-inicio").onclick = ()=> abrirPasta("");
+$("#bt-nova-pasta").onclick = async ()=>{ const n=prompt("Nome da nova pasta:","Nova pasta"); if(!n) return; try{ await api("/api/nova-pasta",{caminho:pastaAtual,nome:n}); abrirPasta(pastaAtual);}catch(e){toast(e.message);} };
+$("#bt-enviar").onclick = ()=> $("#input-arquivos").click();
+$("#input-arquivos").onchange = e => { enviar([...e.target.files]); e.target.value=""; };
+function enviarUm(arq){
+  return new Promise((ok,falha)=>{
+    const x=new XMLHttpRequest();
+    x.open("POST",`/api/enviar?pasta=${encodeURIComponent(pastaAtual)}&nome=${encodeURIComponent(arq.name)}`);
+    x.setRequestHeader("X-Orbita","1");
+    x.upload.onprogress = ev => { if(ev.lengthComputable) $("#progresso").textContent=`Enviando ${arq.name}: ${Math.round(ev.loaded/ev.total*100)}%`; };
+    x.onload = ()=> x.status===200 ? ok() : falha(new Error((JSON.parse(x.responseText||"{}").erro)||"Falha no envio"));
+    x.onerror = ()=> falha(new Error("Conexão perdida"));
+    x.send(arq);
+  });
+}
+async function enviar(lista){
+  if(!pastaAtual){ toast("Abra uma pasta antes de enviar."); return; }
+  let ok=0; for(const a of lista){ try{ await enviarUm(a); ok++; }catch(e){ toast(a.name+": "+e.message); } }
+  $("#progresso").textContent = ok ? `✔ ${ok} arquivo(s) enviado(s) para ${pastaAtual}` : "";
+  abrirPasta(pastaAtual);
+}
+const ger=$("#gerenciador");
+ger.addEventListener("dragover",e=>{e.preventDefault(); ger.classList.add("zona-soltar");});
+ger.addEventListener("dragleave",e=>{ if(!ger.contains(e.relatedTarget)) ger.classList.remove("zona-soltar");});
+ger.addEventListener("drop",e=>{e.preventDefault(); ger.classList.remove("zona-soltar"); enviar([...e.dataTransfer.files]);});
+
+/* =================== Sessão remota =================== */
+const canvas=$("#tela"), ctx=canvas.getContext("2d"), palco=$("#palco");
+const S = { ativa:false, cliente:Math.random().toString(36).slice(2), completo:true, w:0, h:0,
+            controle:true, ajustar:true, cursor:null, pressa:false, tempos:[], bytes:[], erroSeguido:0 };
+
+function estado(txt, tipo){ $("#txt-estado").textContent=txt; $("#ponto").className="ponto "+(tipo||""); }
+function aviso(txt, girar){ const a=$("#aviso-sessao"); if(txt===null){ a.classList.add("escondido"); return; } a.classList.remove("escondido"); $("#txt-aviso").textContent=txt; a.querySelector(".girando").classList.toggle("escondido",!girar); }
+
+async function carregarMonitores(){
+  try{
+    const r=await api("/api/monitores"); const sel=$("#sel-monitor"), antes=sel.value;
+    sel.innerHTML=r.telas.map((n,i)=>`<option value="${i}">${n}</option>`).join("");
+    if(antes && +antes<r.telas.length) sel.value=antes;
+    sel.classList.toggle("escondido", r.telas.length<2);
+    return r.disponivel;
+  }catch(e){ return false; }
+}
+
+async function iniciarSessao(){
+  if(S.ativa) return;
+  S.ativa=true; S.completo=true; S.erroSeguido=0;
+  aviso("Conectando à tela do notebook…", true); estado("Conectando…");
+  const ok = await carregarMonitores();
+  if(!ok){ aviso("A sessão remota só funciona com o Órbita rodando no Windows.", false); estado("Indisponível","err"); S.ativa=false; return; }
+  palco.focus();
+  ciclo();
+}
+function encerrarSessao(){
+  if(!S.ativa) return;
+  S.ativa=false; fecharMenus(); estado("Desconectado"); $("#cursor-remoto").classList.add("escondido");
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+}
+$("#bt-encerrar").onclick=()=>irPara("painel");
+
+const espera = ms => new Promise(r=>setTimeout(r,ms));
+async function ciclo(){
+  while(S.ativa){
+    const t0=performance.now();
+    try{
+      const url=`/api/quadro?tela=${$("#sel-monitor").value||0}&largura=${$("#sel-qualidade").value}&cliente=${S.cliente}&completo=${S.completo?1:0}`;
+      const r=await fetch(url);
+      if(r.status===401){ mostrarLogin(); return; }
+      const texto=await r.text();
+      if(!r.ok){ throw new Error((JSON.parse(texto||"{}").erro)||("Erro "+r.status)); }
+      const q=JSON.parse(texto);
+      if(!S.ativa) return;
+      await desenhar(q);
+      S.completo=false; S.erroSeguido=0;
+      const agora=performance.now();
+      S.tempos.push(agora); S.bytes.push([agora,texto.length]);
+      S.tempos=S.tempos.filter(t=>agora-t<2000); S.bytes=S.bytes.filter(b=>agora-b[0]<2000);
+      const fps=(S.tempos.length/2).toFixed(0), kbs=Math.round(S.bytes.reduce((a,b)=>a+b[1],0)/2048);
+      estado(`${fps} qps · ${Math.round(agora-t0)} ms · ${kbs} KB/s`,"on");
+      aviso(null);
+    }catch(e){
+      S.erroSeguido++; S.completo=true;
+      estado("Reconectando…","err");
+      aviso((e.message||"Conexão perdida")+" · tentando de novo…", true);
+      await espera(Math.min(5000, 800*S.erroSeguido));
+      continue;
+    }
+    const min=+$("#sel-fluidez").value, gasto=performance.now()-t0;
+    if(S.pressa){ S.pressa=false; await espera(40); }
+    else { const ate=performance.now()+Math.max(0,min-gasto); while(S.ativa && !S.pressa && performance.now()<ate) await espera(15); }
+  }
+}
+
+function carregarImg(b64){ return new Promise((ok,falha)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=falha; i.src="data:image/png;base64,"+b64; }); }
+async function desenhar(q){
+  if(q.w!==S.w || q.h!==S.h){ S.w=q.w; S.h=q.h; canvas.width=q.w; canvas.height=q.h; ajustarTamanho(); }
+  if(q.blocos.length){
+    const imgs=await Promise.all(q.blocos.map(b=>carregarImg(b[2])));
+    imgs.forEach((im,i)=>ctx.drawImage(im,q.blocos[i][0],q.blocos[i][1]));
+  }
+  S.cursor=q.cursor; posicionarCursor();
+}
+function ajustarTamanho(){
+  if(!S.w) return;
+  palco.classList.toggle("real",!S.ajustar);
+  if(S.ajustar){
+    const esc=Math.min(palco.clientWidth/S.w, palco.clientHeight/S.h);
+    canvas.style.width=Math.floor(S.w*esc)+"px"; canvas.style.height=Math.floor(S.h*esc)+"px";
+  } else { canvas.style.width=S.w+"px"; canvas.style.height=S.h+"px"; }
+  posicionarCursor();
+}
+function posicionarCursor(){
+  const c=$("#cursor-remoto");
+  if(!S.cursor || !S.w){ c.classList.add("escondido"); return; }
+  const r=canvas.getBoundingClientRect(), p=palco.getBoundingClientRect();
+  c.style.left=(r.left-p.left+palco.scrollLeft+S.cursor[0]*r.width)+"px";
+  c.style.top=(r.top-p.top+palco.scrollTop+S.cursor[1]*r.height)+"px";
+  c.classList.remove("escondido");
+}
+window.addEventListener("resize", ajustarTamanho);
+new ResizeObserver(ajustarTamanho).observe(palco);
+palco.addEventListener("scroll", posicionarCursor);
+$("#sel-monitor").onchange=()=>{ S.completo=true; S.pressa=true; };
+$("#sel-qualidade").onchange=()=>{ S.completo=true; S.pressa=true; };
+$("#bt-ajuste").onclick=()=>{ S.ajustar=!S.ajustar; $("#bt-ajuste").textContent=S.ajustar?"⤢ Ajustar":"1:1 Real"; ajustarTamanho(); };
+
+/* ---- Fila de comandos (mantém a ordem e junta movimentos do mouse) ---- */
+const fila=[]; let enviando=false;
+function enfileirar(c){
+  const ult=fila[fila.length-1];
+  if(ult && c.t==="mouse" && c.acao==="mover" && ult.t==="mouse" && ult.acao==="mover"){ fila[fila.length-1]=c; }
+  else if(ult && c.t==="texto" && ult.t==="texto"){ ult.texto+=c.texto; }
+  else fila.push(c);
+  bombear();
+}
+async function bombear(){
+  if(enviando || !fila.length) return;
+  enviando=true;
+  const lote=fila.splice(0);
+  try{ await api("/api/entrada",{comandos:lote}); }catch(e){ toast(e.message); }
+  enviando=false; S.pressa=true;
+  if(fila.length) bombear();
+}
+function posicao(e){ const r=canvas.getBoundingClientRect(); return {x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)), y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}; }
+const tela = ()=> +($("#sel-monitor").value||0);
+const BOT = {0:"esquerdo",1:"meio",2:"direito"};
+let ultimoMov=0;
+
+canvas.addEventListener("pointerdown",e=>{
+  palco.focus(); fecharMenus();
+  if(!S.controle || !S.w) return;
+  e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+  const p=posicao(e);
+  enfileirar({t:"mouse",tela:tela(),...p,acao:"mover"});
+  enfileirar({t:"mouse",tela:tela(),...p,acao:"descer",botao:BOT[e.button]||"esquerdo"});
+});
+canvas.addEventListener("pointermove",e=>{
+  if(!S.controle || !S.w) return;
+  const agora=performance.now(); if(agora-ultimoMov<30) return; ultimoMov=agora;
+  enfileirar({t:"mouse",tela:tela(),...posicao(e),acao:"mover"});
+});
+canvas.addEventListener("pointerup",e=>{
+  if(!S.controle || !S.w) return;
+  const p=posicao(e);
+  enfileirar({t:"mouse",tela:tela(),...p,acao:"mover"});
+  enfileirar({t:"mouse",tela:tela(),...p,acao:"subir",botao:BOT[e.button]||"esquerdo"});
+});
+canvas.addEventListener("contextmenu",e=>{ if(S.controle) e.preventDefault(); });
+canvas.addEventListener("wheel",e=>{
+  if(!S.controle) return; e.preventDefault();
+  const p=posicao(e);
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)) enfileirar({t:"mouse",tela:tela(),...p,acao:"rolar_lado",delta:e.deltaX>0?120:-120});
+  else enfileirar({t:"mouse",tela:tela(),...p,acao:"rolar",delta:e.deltaY>0?-120:120});
+},{passive:false});
+
+/* ---- Teclado ---- */
+const ESPECIAIS=["Enter","Backspace","Tab","Escape","Delete","Insert","ArrowLeft","ArrowUp","ArrowRight","ArrowDown","Home","End","PageUp","PageDown","PrintScreen","ContextMenu","F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11","F12"];
+document.addEventListener("keydown",e=>{
+  if(!S.ativa || !S.controle) return;
+  const alvo=document.activeElement;
+  if(alvo && /^(TEXTAREA|INPUT|SELECT)$/.test(alvo.tagName)) return;
+  if(alvo!==palco && !palco.contains(alvo) && document.fullscreenElement!==$("#aba-sessao")) return;
+  if(e.key==="Meta"||e.key==="OS"){ e.preventDefault(); return; }
+  if(["Control","Alt","Shift","AltGraph","CapsLock"].includes(e.key)) return;
+  const mods=[]; if(e.ctrlKey)mods.push("ctrl"); if(e.altKey)mods.push("alt"); if(e.metaKey)mods.push("win");
+  const altgr=e.getModifierState && e.getModifierState("AltGraph");
+  if(mods.length && e.key.length===1 && !altgr){ e.preventDefault(); if(e.shiftKey)mods.push("shift"); enfileirar({t:"tecla",tecla:e.key,mods}); return; }
+  if(ESPECIAIS.includes(e.key)){ e.preventDefault(); if(e.shiftKey)mods.push("shift"); enfileirar({t:"tecla",tecla:e.key,mods:altgr?[]:mods}); return; }
+  if(e.key.length===1){ e.preventDefault(); enfileirar({t:"texto",texto:e.key}); }
+});
+document.addEventListener("keyup",e=>{ if(S.ativa && S.controle && (e.key==="Meta"||e.key==="OS") && document.fullscreenElement){ enfileirar({t:"tecla",tecla:"Win",mods:[]}); } });
+
+$("#bt-controle").onclick=()=>{
+  S.controle=!S.controle; $("#bt-controle").classList.toggle("ligado",S.controle);
+  canvas.classList.toggle("controle",S.controle);
+  toast(S.controle?"Controle ligado: mouse e teclado vão para o notebook":"Só visualização: mouse e teclado não mexem no notebook");
+};
+
+/* ---- Menus ---- */
+function fecharMenus(){ $$(".menu").forEach(m=>m.classList.add("escondido")); }
+$$("[data-menu]").forEach(b=> b.onclick=e=>{
+  e.stopPropagation();
+  const m=$("#menu-"+b.dataset.menu), aberto=!m.classList.contains("escondido");
+  fecharMenus(); if(aberto) return;
+  m.classList.remove("escondido");
+  const rb=b.getBoundingClientRect(), rs=$("#aba-sessao").getBoundingClientRect(), rf=$("#ferramentas").getBoundingClientRect();
+  m.style.top=(rf.bottom-rs.top+8)+"px";
+  m.style.left=Math.max(8, Math.min(rs.width-m.offsetWidth-8, rb.left-rs.left))+"px";
+});
+$$(".menu").forEach(m=> m.addEventListener("pointerdown",e=>e.stopPropagation()));
+document.addEventListener("pointerdown",()=>fecharMenus());
+
+$$("[data-tecla]").forEach(b=> b.onclick=()=>{ enfileirar({t:"tecla",tecla:b.dataset.tecla,mods:b.dataset.mods?b.dataset.mods.split(","):[]}); fecharMenus(); palco.focus(); });
+
+/* ---- Área de transferência ---- */
+$("#bt-clip-trazer").onclick=async()=>{ try{ const r=await api("/api/clip"); $("#txt-clip").value=r.texto; toast(r.texto?"Texto do notebook trazido":"A área de transferência do notebook está vazia (ou não tem texto)"); }catch(e){toast(e.message);} };
+$("#bt-clip-mandar").onclick=async()=>{ try{ await api("/api/clip",{texto:$("#txt-clip").value}); toast("Copiado no notebook. Lá, é só dar Ctrl+V"); }catch(e){toast(e.message);} };
+$("#bt-clip-colar").onclick=async()=>{ try{ await api("/api/clip",{texto:$("#txt-clip").value,colar:true}); fecharMenus(); palco.focus(); S.pressa=true; }catch(e){toast(e.message);} };
+$("#bt-clip-copiar").onclick=async()=>{
+  const t=$("#txt-clip");
+  try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(t.value); } else { t.select(); document.execCommand("copy"); } toast("Copiado neste PC"); }
+  catch(e){ toast("Não deu para copiar automaticamente: selecione o texto e aperte Ctrl+C"); }
+};
+
+/* ---- Energia ---- */
+const AVISOS_ENERGIA={
+  bloquear:"Bloquear o Windows do notebook agora?",
+  suspender:"Suspender o notebook?\n\nA conexão cai e o Órbita NÃO consegue acordar o notebook de longe. Alguém vai precisar apertar uma tecla ou o botão de ligar lá.",
+  reiniciar:"Reiniciar o notebook em 10 segundos?\n\nO Órbita só volta sozinho se estiver configurado para abrir com o Windows (INICIAR-COM-O-WINDOWS.bat) e se o Windows entrar sem pedir senha.",
+  desligar:"DESLIGAR o notebook em 10 segundos?\n\nDepois disso não tem como ligá-lo de longe.",
+  cancelar:null
+};
+$$("[data-energia]").forEach(b=> b.onclick=async()=>{
+  const a=b.dataset.energia; fecharMenus();
+  if(AVISOS_ENERGIA[a] && !confirm(AVISOS_ENERGIA[a])) return;
+  try{ await api("/api/energia",{acao:a}); toast({bloquear:"Notebook bloqueado",suspender:"Suspendendo…",reiniciar:"Reiniciando em 10 s (dá para cancelar no mesmo menu)",desligar:"Desligando em 10 s (dá para cancelar no mesmo menu)",cancelar:"Reinício/desligamento cancelado"}[a]); }
+  catch(e){ toast(e.message); }
+});
+
+/* ---- Captura, tela cheia, barra ---- */
+$("#bt-captura").onclick=()=>{
+  if(!S.w) return;
+  canvas.toBlob(b=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(b);
+    const d=new Date(), z=n=>String(n).padStart(2,"0");
+    a.download=`orbita-captura-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}.png`;
+    a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); toast("Captura salva nos downloads deste PC"); });
+};
+$("#bt-cheia").onclick=async()=>{
+  const s=$("#aba-sessao");
+  if(document.fullscreenElement){ document.exitFullscreen(); return; }
+  try{
+    await s.requestFullscreen();
+    if(navigator.keyboard && navigator.keyboard.lock){ await navigator.keyboard.lock().catch(()=>{}); toast("Tela cheia: atalhos como Alt+Tab e Win vão para o notebook. Segure Esc para sair."); }
+    else toast("Tela cheia: aperte Esc para sair");
+    palco.focus();
+  }catch(e){ toast("O navegador não deixou entrar em tela cheia"); }
+};
+document.addEventListener("fullscreenchange",()=>{ if(!document.fullscreenElement && navigator.keyboard && navigator.keyboard.unlock) navigator.keyboard.unlock(); setTimeout(ajustarTamanho,100); });
+$("#bt-recolher").onclick=()=>{ $("#ferramentas").classList.add("recolhida"); $("#bt-mostrar-ferramentas").classList.remove("escondido"); fecharMenus(); };
+$("#bt-mostrar-ferramentas").onclick=()=>{ $("#ferramentas").classList.remove("recolhida"); $("#bt-mostrar-ferramentas").classList.add("escondido"); };
+
+/* ---- Gaveta de arquivos ---- */
+function abrirGaveta(){ $("#corpo-gaveta").appendChild(ger); $("#gaveta").classList.remove("escondido"); $("#bt-gaveta").classList.add("ligado"); if(!carregouArquivos) abrirPasta(""); }
+function fecharGaveta(){ $("#aba-arquivos").appendChild(ger); $("#gaveta").classList.add("escondido"); $("#bt-gaveta").classList.remove("ligado"); }
+$("#bt-gaveta").onclick=()=> $("#gaveta").classList.contains("escondido") ? abrirGaveta() : fecharGaveta();
+$("#bt-fechar-gaveta").onclick=fecharGaveta;
+
+/* =================== Início =================== */
+api("/api/sessao").then(r=> r.logado ? mostrarApp() : mostrarLogin()).catch(mostrarLogin);
+</script>
+</body>
+</html>

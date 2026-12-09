@@ -1,0 +1,130 @@
+ÓRBITA — acesso remoto ao seu notebook pelo navegador
+=====================================================
+
+O que ele faz
+-------------
+Você deixa o Órbita aberto no notebook e, de outro PC, abre um site com senha onde dá para:
+  • Painel: bateria, processador, memória, discos, endereços e um botão para abrir a sessão remota
+  • Sessão remota: ver e usar o notebook como se estivesse na frente dele
+  • Arquivos: navegar pelas pastas, baixar e enviar arquivos (também arrastando e soltando)
+Enquanto o Órbita estiver aberto, o notebook não entra em suspensão.
+
+
+A barra da sessão remota (da esquerda para a direita)
+------------------------------------------------------
+  ● 6 qps · 40 ms · 90 KB/s   como está a conexão: imagens por segundo, tempo de resposta e uso de internet
+  Tela 1 / Tela 2 ...          escolhe qual monitor ver (só aparece se o notebook tiver mais de uma tela)
+  Leve / Média / Alta / Máxima qualidade da imagem (Leve gasta menos internet)
+  Econômica / Equilibrada / Fluida   quantas vezes por segundo a imagem atualiza
+  Ajustar / 1:1 Real           encaixa a tela na janela ou mostra no tamanho real (com rolagem)
+  🖱 Controle                  ligado = seu mouse e teclado mexem no notebook; desligado = só assistir
+  ⌨                            atalhos prontos: Gerenciador de Tarefas, Alt+Tab, Win+D, Win+E, Win+R...
+  📋                           copiar e colar texto entre este PC e o notebook
+  📁                           painel lateral de arquivos, sem sair da sessão
+  📷                           salva uma imagem da tela do notebook neste PC
+  ⏻                            bloquear, suspender, reiniciar, desligar ou cancelar desligamento
+  ⛶                            tela cheia (no Chrome/Edge, Alt+Tab e a tecla Windows vão para o notebook;
+                               para sair, segure Esc)
+  ▴                            esconde a barra (clique em "▾ barra" no topo para mostrar de novo)
+  ✕                            encerra a sessão
+
+Mouse na sessão: clique, duplo clique, botão direito, botão do meio, rodinha e arrastar funcionam.
+Teclado: clique uma vez na imagem e digite normalmente; acentos e atalhos (Ctrl+C, Ctrl+V...) funcionam.
+A sessão economiza internet: quando a tela está parada, quase nada é enviado.
+
+
+PASSO 1 — Instalar o Python (só uma vez)
+----------------------------------------
+1. No notebook, abra https://www.python.org/downloads/
+2. Clique no botão amarelo "Download Python 3.x".
+3. Abra o instalador baixado.
+4. IMPORTANTE: na primeira tela, marque a caixinha "Add python.exe to PATH" (fica embaixo).
+5. Clique em "Install Now" e espere terminar.
+
+
+PASSO 2 — Abrir o Órbita
+------------------------
+1. Extraia a pasta Orbita para um lugar fixo, por exemplo: C:\Orbita
+   (botão direito no .zip > Extrair tudo... > escolha o local > Extrair)
+2. Dê dois cliques em INICIAR.bat.
+3. Na primeira vez, ele pede para você criar uma senha (as letras não aparecem enquanto você digita, é normal).
+4. O Windows vai mostrar o aviso "O Firewall do Windows bloqueou alguns recursos":
+   marque "Redes privadas" e clique em "Permitir acesso".
+5. A janela preta mostra os endereços, por exemplo:  http://192.168.0.15:8080
+   Deixe essa janela aberta (pode minimizar). Fechou a janela = Órbita desligado.
+
+
+PASSO 3A — Acessar de outro PC na MESMA rede Wi-Fi
+--------------------------------------------------
+No outro PC, abra o navegador e digite o endereço "Mesma rede Wi-Fi" que apareceu na janela
+(ex.: http://192.168.0.15:8080). Digite a senha e pronto.
+
+
+PASSO 3B — Acessar de QUALQUER LUGAR (fora de casa) — recomendado: Tailscale
+---------------------------------------------------------------------------
+O Tailscale é gratuito e cria uma "rede particular" entre os seus aparelhos, sem mexer no roteador
+e sem deixar o notebook exposto para a internet inteira.
+1. No notebook: abra https://tailscale.com/download, baixe para Windows, instale e entre com sua conta
+   Google ou Microsoft.
+2. No outro PC (ou celular): instale o Tailscale também e entre com A MESMA conta.
+3. Abra o Órbita de novo (feche e abra o INICIAR.bat). Vai aparecer uma linha
+   "Tailscale (de qualquer lugar)" com um endereço que começa com 100. (ex.: http://100.101.102.103:8080)
+4. No outro PC, com o Tailscale ligado, abra esse endereço no navegador. Funciona de qualquer rede.
+
+Por que não abrir a porta no roteador? Dá para fazer (redirecionamento de porta), mas aí qualquer pessoa
+da internet consegue chegar na tela de senha do seu notebook, e o tráfego não é criptografado.
+Com o Tailscale, só os seus aparelhos enxergam o Órbita e tudo vai criptografado.
+
+
+Deixar o notebook ligado com a tampa fechada (opcional)
+-------------------------------------------------------
+O Órbita impede a suspensão por tempo, mas fechar a tampa segue a configuração do Windows. Para mudar:
+1. Aperte a tecla Windows, digite "Painel de Controle" e abra.
+2. Clique em "Hardware e Sons".
+3. Clique em "Opções de Energia".
+4. No menu da esquerda, clique em "Escolher a função do fechamento da tampa".
+5. Em "Ao fechar a tampa", escolha "Nada a fazer" na coluna "Conectado" (e, se quiser, em "Na bateria").
+6. Clique em "Salvar alterações".
+Dica: deixe o notebook na tomada e num lugar ventilado.
+
+
+Aceitar a janela "Deseja permitir que este aplicativo faça alterações?" de longe
+--------------------------------------------------------------------------------
+Por padrão, o Windows abre essa janela numa "área segura" (a tela escurece) que nenhum programa
+consegue ver nem clicar. Para o Órbita conseguir:
+
+1. Feche o Órbita, se estiver aberto.
+2. Dê dois cliques em DESLIGAR-AREA-SEGURA.bat > clique "Sim" na permissão > aperte S para confirmar.
+3. Abra o Órbita com INICIAR-COMO-ADMIN.bat (e não com o INICIAR.bat comum) > clique "Sim".
+4. No Painel do site, devem aparecer os selos "Administrador" e "Área segura desligada".
+
+Para voltar ao normal: dê dois cliques em RELIGAR-AREA-SEGURA.bat.
+
+Por que não deixar sempre desligada? A área segura existe para impedir que um programa malicioso clique
+em "Sim" sozinho. Desligando, você abre mão de um pouco dessa proteção. Uma alternativa mais segura:
+só abra o Órbita como administrador. Assim, tudo o que você abrir por ele já nasce com permissão
+e a janela nem aparece.
+
+Observação: isso não foi testado em todos os computadores. Se a janela aparecer mas não aceitar o
+clique, use o teclado da sessão (Tab e depois Enter, ou Alt+S).
+
+
+Outros arquivos da pasta
+------------------------
+• TROCAR-SENHA.bat ............ define uma nova senha
+• INICIAR-COMO-ADMIN.bat ...... abre o Órbita com permissão de administrador
+• INICIAR-COM-O-WINDOWS.bat ... faz o Órbita abrir sozinho quando o Windows ligar
+                                (escolha 1 = normal, 2 = administrador, 3 = desfazer)
+• DESLIGAR-AREA-SEGURA.bat .... deixa o Órbita ver e clicar na janela de permissão do Windows
+• RELIGAR-AREA-SEGURA.bat ..... volta o Windows ao padrão
+• config.json ................. criado automaticamente; guarda a senha (embaralhada) e a porta
+
+Trocar a porta: abra o Prompt de Comando na pasta e rode:  py orbita.py --porta 8090
+
+
+Bom saber
+---------
+• Se o notebook estiver na tela de bloqueio, a captura de tela pode sair preta e o controle não funciona
+  nessa tela (limitação de segurança do Windows). O painel e os arquivos continuam funcionando.
+• Errar a senha 5 vezes seguidas bloqueia aquele aparelho por 5 minutos.
+• Cada login dura 12 horas; depois disso, ele pede a senha de novo.

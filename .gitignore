@@ -1,0 +1,5 @@
+# senha e porta de cada computador — nunca enviar
+config.json
+__pycache__/
+*.pyc
+*.orbita-parcial
