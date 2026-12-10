@@ -31,7 +31,7 @@ PASTA = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(PASTA, "config.json")
 PAGINA = os.path.join(PASTA, "web", "index.html")
 WINDOWS = os.name == "nt"
-VERSAO = "2.1"
+VERSAO = "2.1.1"
 
 # --------------------------------------------------------------------------
 # Configuração e senha
@@ -1058,7 +1058,21 @@ class Orbita(BaseHTTPRequestHandler):
 # Início
 # --------------------------------------------------------------------------
 
-class ServidorDuplo(ThreadingHTTPServer):
+class Silencioso:
+    """Não enche a janela com erros de conexões que caíram no meio (comuns pela internet)."""
+
+    def handle_error(self, request, client_address):
+        tipo = sys.exc_info()[0]
+        if tipo and issubclass(tipo, (ConnectionError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
+
+class ServidorSimples(Silencioso, ThreadingHTTPServer):
+    pass
+
+
+class ServidorDuplo(Silencioso, ThreadingHTTPServer):
     """Atende em IPv4 e IPv6 ao mesmo tempo (o cloudflared às vezes usa ::1 para 'localhost')."""
     address_family = socket.AF_INET6
 
@@ -1076,7 +1090,7 @@ def ligar_servidor(porta):
     except OSError as e:
         if getattr(e, "errno", None) in (98, 10048):  # porta em uso
             raise
-        return ThreadingHTTPServer(("0.0.0.0", porta), Orbita)  # computador sem IPv6
+        return ServidorSimples(("0.0.0.0", porta), Orbita)  # computador sem IPv6
 
 def main():
     ap = argparse.ArgumentParser(description="Órbita — acesso remoto pelo navegador")
