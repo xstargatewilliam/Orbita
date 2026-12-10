@@ -28,7 +28,10 @@ Feito em Python puro: **não precisa instalar nenhuma biblioteca**.
 
 **Segurança**
 - Senha guardada com PBKDF2 (nunca em texto puro), sessões de 12 horas
-- Bloqueio de 5 minutos depois de 5 senhas erradas
+- Bloqueio progressivo depois de 5 senhas erradas (5 min, 15 min, 45 min… até 24 h), por visitante
+- Reconhece o IP real de quem acessa pelo Cloudflare Tunnel e marca o cookie como seguro no HTTPS
+- Uma tentativa de senha conferida por vez, contra tentativas em massa
+- Atende em IPv4 e IPv6
 - Proteção contra comandos enviados por outros sites (cookie SameSite e cabeçalho próprio)
 - Impede o computador de entrar em suspensão enquanto estiver aberto
 
@@ -40,7 +43,9 @@ Feito em Python puro: **não precisa instalar nenhuma biblioteca**.
 4. Quando o Firewall do Windows perguntar, permita em **Redes privadas**.
 5. No outro PC, abra no navegador o endereço que aparece na janela (por exemplo, `http://192.168.0.105:8080`).
 
-Para acessar **de fora da rede de casa**, instale o [Tailscale](https://tailscale.com/download) nos dois computadores, com a mesma conta, e use o endereço que começa com `100.`.
+Para acessar **de fora da rede de casa**, há dois caminhos:
+- **Tailscale:** instale o [Tailscale](https://tailscale.com/download) nos dois computadores, com a mesma conta, e use o endereço que começa com `100.`.
+- **Cloudflare Tunnel:** se você tem um domínio na Cloudflare, crie um túnel no computador acessado com a rota `HTTP → 127.0.0.1:8080` e acesse por `https://orbita.seudominio.com.br`.
 
 O passo a passo completo está no [LEIA-ME.txt](LEIA-ME.txt).
 
@@ -63,7 +68,7 @@ Opções de linha de comando: `py orbita.py --porta 8090` e `py orbita.py --troc
 - A sessão remota funciona só com o Órbita rodando no **Windows**. Em outros sistemas, funcionam o painel e os arquivos.
 - Ctrl+Alt+Del não pode ser enviado (o Windows reserva essa combinação).
 - Na tela de bloqueio, e com a área segura ligada, a imagem fica preta e o controle não funciona.
-- Na rede local o tráfego não é criptografado. Para acesso externo, prefira o Tailscale a abrir portas no roteador.
+- Na rede local o tráfego não é criptografado. Para acesso externo, use o Tailscale ou o Cloudflare Tunnel em vez de abrir portas no roteador.
 
 ## Licença
 

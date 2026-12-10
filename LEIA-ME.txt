@@ -76,6 +76,31 @@ da internet consegue chegar na tela de senha do seu notebook, e o tráfego não 
 Com o Tailscale, só os seus aparelhos enxergam o Órbita e tudo vai criptografado.
 
 
+PASSO 3C — Acessar de QUALQUER LUGAR com Cloudflare Tunnel (endereço próprio, sem Tailscale)
+-----------------------------------------------------------------------------------------
+Se você tem um domínio na Cloudflare, o Órbita pode ganhar um endereço como
+https://orbita.seudominio.com.br, que funciona em qualquer navegador, com HTTPS.
+
+1. No painel da Cloudflare: Rede > Túneis > Criar túnel > Cloudflared > dê um nome (ex.: orbita).
+2. Escolha Windows e rode, NO NOTEBOOK, o comando "cloudflared.exe service install ..." que aparece
+   (Prompt de Comando como administrador).
+   ATENÇÃO: o Windows só aceita um serviço do cloudflared por computador. Não rode esse comando num
+   PC que já tenha outro túnel instalado como serviço, senão ele substitui o outro.
+3. No túnel, adicione um nome de host público (rota):
+     Subdomínio: orbita   |   Domínio: o seu   |   Tipo: HTTP   |   URL: 127.0.0.1:8080
+4. Deixe o Órbita aberto (ou use INICIAR-COM-O-WINDOWS.bat) e acesse o endereço de qualquer lugar.
+
+Segurança quando o Órbita fica na internet:
+  • Use uma senha LONGA (o mínimo agora é 10 caracteres). Uma frase funciona bem:
+    lua-azul-sobre-o-lobo-77. Para trocar: TROCAR-SENHA.bat
+  • O Órbita reconhece o IP verdadeiro de quem acessa pela Cloudflare. Quem errar a senha 5 vezes fica
+    bloqueado por 5 min; se continuar, 15 min, 45 min... até 24 h. Isso não afeta você, que está
+    em outro IP.
+  • Só uma tentativa de senha é conferida por vez, então ninguém consegue "chutar" senhas em massa.
+  • As tentativas erradas aparecem na janela do Órbita, com o IP e o horário.
+  • Opcional: dá para colocar o login por e-mail da Cloudflare (Access) na frente, como uma segunda tranca.
+
+
 Deixar o notebook ligado com a tampa fechada (opcional)
 -------------------------------------------------------
 O Órbita impede a suspensão por tempo, mas fechar a tampa segue a configuração do Windows. Para mudar:
@@ -126,5 +151,5 @@ Bom saber
 ---------
 • Se o notebook estiver na tela de bloqueio, a captura de tela pode sair preta e o controle não funciona
   nessa tela (limitação de segurança do Windows). O painel e os arquivos continuam funcionando.
-• Errar a senha 5 vezes seguidas bloqueia aquele aparelho por 5 minutos.
+• Errar a senha 5 vezes seguidas bloqueia aquele aparelho (5 min, depois cada vez mais tempo).
 • Cada login dura 12 horas; depois disso, ele pede a senha de novo.

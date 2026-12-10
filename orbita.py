@@ -31,7 +31,7 @@ PASTA = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(PASTA, "config.json")
 PAGINA = os.path.join(PASTA, "web", "index.html")
 WINDOWS = os.name == "nt"
-VERSAO = "2.0"
+VERSAO = "2.1"
 
 # --------------------------------------------------------------------------
 # Configuração e senha
@@ -57,9 +57,10 @@ def definir_senha(cfg):
     print()
     print("=== Defina a senha de acesso do Órbita ===")
     print("(você vai digitar essa senha no outro PC; ela não aparece enquanto você digita)")
+    print("Se o Órbita for ficar na internet, use uma frase longa, ex.: lua-azul-sobre-o-lobo-77")
     while True:
-        s1 = getpass.getpass("Nova senha (mínimo 6 caracteres): ")
-        if len(s1) < 6:
+        s1 = getpass.getpass("Nova senha (mínimo 10 caracteres): ")
+        if len(s1) < 10:
             print("Senha curta demais, tente de novo.")
             continue
         s2 = getpass.getpass("Repita a senha: ")
@@ -85,7 +86,8 @@ def senha_ok(cfg, tentativa):
 # --------------------------------------------------------------------------
 
 SESSOES = {}          # token -> expira_em
-FALHAS = {}           # ip -> [qtd, bloqueado_ate]
+FALHAS = {}           # ip -> [qtd, bloqueado_ate, vezes_bloqueado]
+TRAVA_LOGIN = threading.Lock()  # uma tentativa de senha por vez, para todo mundo
 TRAVA = threading.Lock()
 DURACAO_SESSAO = 12 * 3600
 
@@ -111,19 +113,26 @@ def sessao_valida(token):
 
 
 def ip_bloqueado(ip):
+    """Devolve quantos segundos faltam de bloqueio (0 = liberado)."""
     with TRAVA:
-        q, ate = FALHAS.get(ip, [0, 0])
-        return ate > time.time()
+        q, ate, n = FALHAS.get(ip, [0, 0, 0])
+        return max(0, int(ate - time.time()))
 
 
 def registrar_falha(ip):
+    """5 erros seguidos bloqueiam: 5 min, depois 15 min, 45 min... até 24 h."""
     with TRAVA:
-        q, ate = FALHAS.get(ip, [0, 0])
+        q, ate, n = FALHAS.get(ip, [0, 0, 0])
         q += 1
         if q >= 5:
-            FALHAS[ip] = [0, time.time() + 300]  # 5 minutos de bloqueio
+            FALHAS[ip] = [0, time.time() + min(24 * 3600, 300 * (3 ** n)), n + 1]
         else:
-            FALHAS[ip] = [q, ate]
+            FALHAS[ip] = [q, ate, n]
+
+
+def limpar_falhas(ip):
+    with TRAVA:
+        FALHAS.pop(ip, None)
 
 
 # --------------------------------------------------------------------------
@@ -841,6 +850,28 @@ class Orbita(BaseHTTPRequestHandler):
     def _logado(self):
         return sessao_valida(self._token())
 
+    def _ip(self):
+        """IP de quem está acessando. Atrás do Cloudflare Tunnel, toda conexão vem do próprio
+        notebook; nesse caso o IP verdadeiro vem no cabeçalho CF-Connecting-IP."""
+        ip = self.client_address[0]
+        if ip.startswith("::ffff:"):
+            ip = ip[7:]
+        if ip in ("127.0.0.1", "::1"):
+            real = self.headers.get("CF-Connecting-IP") or self.headers.get("X-Forwarded-For", "").split(",")[0]
+            if real.strip():
+                return real.strip()
+        return ip
+
+    def _https(self):
+        return (self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+                or '"https"' in self.headers.get("CF-Visitor", ""))
+
+    def end_headers(self):
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        super().end_headers()
+
     def _json(self, dados, codigo=200, extra=None):
         corpo = json.dumps(dados, ensure_ascii=False).encode("utf-8")
         self.send_response(codigo)
@@ -905,7 +936,7 @@ class Orbita(BaseHTTPRequestHandler):
                 cliente = pegar("cliente", "")[:40]
                 completo = pegar("completo", "0") == "1"
                 if completo:
-                    print(f"[{agora_txt()}] Sessão remota aberta/atualizada por {self.client_address[0]}")
+                    print(f"[{agora_txt()}] Sessão remota aberta/atualizada por {self._ip()}")
                 largura = max(320, min(3840, int(pegar("largura", "1280"))))
                 return self._json(quadro(self._token(), cliente, int(pegar("tela", "0")), largura, completo))
             if rota == "/api/clip":
@@ -938,21 +969,26 @@ class Orbita(BaseHTTPRequestHandler):
     # ---- POST
     def do_POST(self):
         rota = self._rota()
-        ip = self.client_address[0]
+        ip = self._ip()
         # cabeçalho próprio: impede que outros sites mandem comandos pelo seu navegador
         if self.headers.get("X-Orbita") != "1":
             return self._erro("Requisição recusada.", 403)
         try:
             if rota == "/api/login":
-                if ip_bloqueado(ip):
-                    return self._erro("Muitas tentativas erradas. Espere 5 minutos.", 429)
+                falta = ip_bloqueado(ip)
+                if falta:
+                    return self._erro(f"Muitas tentativas erradas. Espere {(falta + 59) // 60} min.", 429)
                 dados = self._corpo_json()
-                time.sleep(0.4)
-                if senha_ok(self.cfg, str(dados.get("senha", ""))):
+                with TRAVA_LOGIN:
+                    time.sleep(0.4)
+                    certa = senha_ok(self.cfg, str(dados.get("senha", "")))
+                if certa:
+                    limpar_falhas(ip)
                     token = nova_sessao()
-                    print(f"[{agora_txt()}] Login feito a partir de {ip}")
+                    seguro = "; Secure" if self._https() else ""
+                    print(f"[{agora_txt()}] Login feito a partir de {ip}" + (" (pela internet)" if self._https() else ""))
                     return self._json({"ok": True}, extra={
-                        "Set-Cookie": f"orbita={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={DURACAO_SESSAO}"})
+                        "Set-Cookie": f"orbita={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={DURACAO_SESSAO}{seguro}"})
                 registrar_falha(ip)
                 print(f"[{agora_txt()}] Senha errada vinda de {ip}")
                 return self._erro("Senha incorreta.", 401)
@@ -1022,6 +1058,26 @@ class Orbita(BaseHTTPRequestHandler):
 # Início
 # --------------------------------------------------------------------------
 
+class ServidorDuplo(ThreadingHTTPServer):
+    """Atende em IPv4 e IPv6 ao mesmo tempo (o cloudflared às vezes usa ::1 para 'localhost')."""
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        try:
+            self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        except (AttributeError, OSError):
+            pass
+        super().server_bind()
+
+
+def ligar_servidor(porta):
+    try:
+        return ServidorDuplo(("::", porta), Orbita)
+    except OSError as e:
+        if getattr(e, "errno", None) in (98, 10048):  # porta em uso
+            raise
+        return ThreadingHTTPServer(("0.0.0.0", porta), Orbita)  # computador sem IPv6
+
 def main():
     ap = argparse.ArgumentParser(description="Órbita — acesso remoto pelo navegador")
     ap.add_argument("--porta", type=int, help="porta do site (padrão 8080)")
@@ -1038,7 +1094,7 @@ def main():
     Orbita.cfg = cfg
 
     try:
-        servidor = ThreadingHTTPServer(("0.0.0.0", porta), Orbita)
+        servidor = ligar_servidor(porta)
     except OSError:
         print(f"\nA porta {porta} já está em uso. Feche o outro programa ou rode com --porta 8090.")
         input("Pressione Enter para sair...")
