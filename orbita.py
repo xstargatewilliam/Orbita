@@ -31,7 +31,7 @@ PASTA = os.path.dirname(os.path.abspath(__file__))
 CONFIG = os.path.join(PASTA, "config.json")
 PAGINA = os.path.join(PASTA, "web", "index.html")
 WINDOWS = os.name == "nt"
-VERSAO = "2.1.1"
+VERSAO = "2.2"
 
 # --------------------------------------------------------------------------
 # Configuração e senha
@@ -216,6 +216,24 @@ if WINDOWS:
         _fields_ = [("type", wintypes.DWORD), ("u", _UNION)]
 
     u32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+
+
+def proteger_janela():
+    """Evita que a janela do Órbita seja parada sem querer durante uma sessão remota:
+    - desliga a 'Edição Rápida' (clicar na janela preta congelava o programa);
+    - ignora Ctrl+C (para desligar, feche a janela)."""
+    if not WINDOWS:
+        return
+    try:
+        k32.GetStdHandle.restype = ctypes.c_void_p
+        h = k32.GetStdHandle(-10)  # entrada do console
+        modo = wintypes.DWORD()
+        if k32.GetConsoleMode(ctypes.c_void_p(h), ctypes.byref(modo)):
+            novo = (modo.value | 0x0080) & ~0x0040  # ENABLE_EXTENDED_FLAGS, sem QUICK_EDIT
+            k32.SetConsoleMode(ctypes.c_void_p(h), novo)
+        k32.SetConsoleCtrlHandler(None, True)
+    except Exception:
+        pass
 
 
 def manter_acordado(ligar=True):
@@ -831,6 +849,24 @@ def agora_txt():
     return time.strftime("%H:%M:%S")
 
 
+LOG = os.path.join(PASTA, "orbita.log")
+TRAVA_LOG = threading.Lock()
+
+
+def registrar(msg, na_tela=True):
+    """Mostra na janela e guarda em orbita.log (com data), para saber o que aconteceu depois."""
+    if na_tela:
+        print(f"[{agora_txt()}] {msg}")
+    try:
+        with TRAVA_LOG:
+            if os.path.exists(LOG) and os.path.getsize(LOG) > 1_000_000:
+                os.replace(LOG, LOG + ".anterior")
+            with open(LOG, "a", encoding="utf-8") as f:
+                f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {msg}\n")
+    except OSError:
+        pass
+
+
 class Orbita(BaseHTTPRequestHandler):
     server_version = "Orbita/" + VERSAO
     protocol_version = "HTTP/1.1"  # conexão reaproveitada = sessão mais rápida
@@ -936,7 +972,7 @@ class Orbita(BaseHTTPRequestHandler):
                 cliente = pegar("cliente", "")[:40]
                 completo = pegar("completo", "0") == "1"
                 if completo:
-                    print(f"[{agora_txt()}] Sessão remota aberta/atualizada por {self._ip()}")
+                    registrar(f"Sessão remota aberta/atualizada por {self._ip()}")
                 largura = max(320, min(3840, int(pegar("largura", "1280"))))
                 return self._json(quadro(self._token(), cliente, int(pegar("tela", "0")), largura, completo))
             if rota == "/api/clip":
@@ -986,11 +1022,11 @@ class Orbita(BaseHTTPRequestHandler):
                     limpar_falhas(ip)
                     token = nova_sessao()
                     seguro = "; Secure" if self._https() else ""
-                    print(f"[{agora_txt()}] Login feito a partir de {ip}" + (" (pela internet)" if self._https() else ""))
+                    registrar(f"Login feito a partir de {ip}" + (" (pela internet)" if self._https() else ""))
                     return self._json({"ok": True}, extra={
                         "Set-Cookie": f"orbita={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={DURACAO_SESSAO}{seguro}"})
                 registrar_falha(ip)
-                print(f"[{agora_txt()}] Senha errada vinda de {ip}")
+                registrar(f"Senha errada vinda de {ip}")
                 return self._erro("Senha incorreta.", 401)
             if not self._logado():
                 return self._erro("Faça login.", 401)
@@ -1011,7 +1047,7 @@ class Orbita(BaseHTTPRequestHandler):
                 return self._json({"ok": True})
             if rota == "/api/energia":
                 acao = str(dados.get("acao", ""))
-                print(f"[{agora_txt()}] Energia: {acao} (pedido por {ip})")
+                registrar(f"Energia: {acao} (pedido por {ip})")
                 energia(acao)
                 return self._json({"ok": True})
             if rota == "/api/nova-pasta":
@@ -1050,7 +1086,7 @@ class Orbita(BaseHTTPRequestHandler):
             if os.path.exists(temp):
                 os.remove(temp)
             raise
-        print(f"[{agora_txt()}] Arquivo recebido: {destino}")
+        registrar(f"Arquivo recebido: {destino}")
         return self._json({"ok": True, "salvo_em": destino})
 
 
@@ -1065,6 +1101,8 @@ class Silencioso:
         tipo = sys.exc_info()[0]
         if tipo and issubclass(tipo, (ConnectionError, TimeoutError)):
             return
+        import traceback
+        registrar("ERRO numa requisição:\n" + traceback.format_exc(), na_tela=False)
         super().handle_error(request, client_address)
 
 
@@ -1110,11 +1148,14 @@ def main():
     try:
         servidor = ligar_servidor(porta)
     except OSError:
-        print(f"\nA porta {porta} já está em uso. Feche o outro programa ou rode com --porta 8090.")
-        input("Pressione Enter para sair...")
-        sys.exit(1)
+        print(f"\nA porta {porta} já está em uso: o Órbita provavelmente já está aberto em outra janela.")
+        print("Se não estiver, feche o outro programa ou rode com --porta 8090.")
+        registrar(f"Não iniciou: porta {porta} em uso.", na_tela=False)
+        sys.exit(3)
     servidor.daemon_threads = True
     manter_acordado(True)
+    proteger_janela()
+    registrar(f"Órbita {VERSAO} iniciado na porta {porta}" + (" (administrador)" if e_admin() else ""), na_tela=False)
 
     print("=" * 60)
     print(f"  ÓRBITA {VERSAO} está no ar!  (não feche esta janela)")
@@ -1131,12 +1172,17 @@ def main():
         print(f"  {tipo_ip(ip) + ':':<30}http://{ip}:{porta}")
     print("-" * 60)
     print("  O notebook não vai entrar em suspensão enquanto isto estiver aberto.")
-    print("  Para desligar o Órbita, feche esta janela ou aperte Ctrl+C.")
+    print("  Para desligar o Órbita, feche esta janela.")
+    print("  Se ele parar por algum motivo, volta sozinho em 5 segundos.")
     print("=" * 60)
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:
-        pass
+        registrar("Desligado com Ctrl+C.")
+    except BaseException:
+        import traceback
+        registrar("O Órbita parou por um erro:\n" + traceback.format_exc())
+        raise
     finally:
         manter_acordado(False)
         servidor.server_close()

@@ -149,6 +149,12 @@ Trocar a porta: abra o Prompt de Comando na pasta e rode:  py orbita.py --porta 
 
 Bom saber
 ---------
+• O Órbita se protege de paradas sem querer durante a sessão remota: clicar na janela preta não
+  congela mais o programa e Ctrl+C é ignorado. Para desligar, feche a janela.
+• Se ele parar por qualquer erro, o INICIAR.bat liga de novo em 5 segundos.
+• Tudo o que acontece (início, logins, senhas erradas, erros) fica guardado em orbita.log, na pasta
+  do Órbita. Se ele parar, esse arquivo mostra o porquê.
+• Dica: deixe a janela do Órbita minimizada para não clicar nela sem querer pela sessão remota.
 • Se o notebook estiver na tela de bloqueio, a captura de tela pode sair preta e o controle não funciona
   nessa tela (limitação de segurança do Windows). O painel e os arquivos continuam funcionando.
 • Errar a senha 5 vezes seguidas bloqueia aquele aparelho (5 min, depois cada vez mais tempo).
